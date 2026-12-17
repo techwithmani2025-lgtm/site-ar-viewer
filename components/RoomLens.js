@@ -23,8 +23,9 @@ function orientationToQuaternion(q, alpha, beta, gamma, orient) {
 
 // Each design source says where its "front" is, so Lock and the hint line up.
 // Demo cube: front is -Z (no offset). Equirect image: its centre column is +X, so +90°.
-const FLOORS = [PLAN, PLAN.upper].filter(Boolean);
-const FLOOR_NAMES = ["Ground floor", "First floor"];
+const FLOORS = [];
+for (let p = PLAN; p; p = p.upper) FLOORS.push(p);
+const FLOOR_NAMES = ["Ground floor", "First floor", "Second floor", "Third floor"];
 
 const BASE_YAW = { demo: 0, pano: Math.PI / 2, house: 0 };
 
