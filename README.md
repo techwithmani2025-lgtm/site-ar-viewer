@@ -35,3 +35,11 @@ Camera and motion sensors only work over HTTPS (or localhost), so test on a phon
 `lib/plans/revisedGround.js` models the revised ground floor (walls, doors, windows, furniture) in feet from the drawing.
 In the lens: **Design ▾ → Ground floor plan** or **Rooms** → tap the room you're standing in (numbered spots on the plan).
 The house is built in 3D once and each room's 360° view is baked from its standing spot (`lib/houseBake.js`).
+
+## First floor (revised)
+
+`lib/plans/revisedFirst.js` models the revised first floor (dining hall with bay-window breakfast counter, pooja room,
+kitchen, utility, staircase to the terrace, dressing + bedroom + bathroom, bedroom lounge and balcony).
+It uses the same feet coordinates as the ground floor and is lifted 11 ft (10 ft ceiling + 1 ft slab) on top of it.
+The ground-floor staircase is now one straight flight that arrives beside the dining hall.
+In the lens: **Rooms** → **First floor** tab.

@@ -23,6 +23,9 @@ function orientationToQuaternion(q, alpha, beta, gamma, orient) {
 
 // Each design source says where its "front" is, so Lock and the hint line up.
 // Demo cube: front is -Z (no offset). Equirect image: its centre column is +X, so +90°.
+const FLOORS = [PLAN, PLAN.upper].filter(Boolean);
+const FLOOR_NAMES = ["Ground floor", "First floor"];
+
 const BASE_YAW = { demo: 0, pano: Math.PI / 2, house: 0 };
 
 export default function RoomLens() {
@@ -44,6 +47,7 @@ export default function RoomLens() {
   const [busy, setBusy] = useState("Preparing the room…");
   const [picker, setPicker] = useState(false);
   const [spot, setSpot] = useState(null);
+  const [pickFloor, setPickFloor] = useState(0);
   const [doorMsg, setDoorMsg] = useState("");
   const [real, setReal] = useState(null); // { before, after, loading, error, show }
   const doorAnim = useRef(false);
@@ -297,7 +301,7 @@ export default function RoomLens() {
       // the direction the spot faces becomes "straight ahead" until you Lock
       setDesign(tex, "house", (sp.heading || 0) * DEG);
       setSpot(sp);
-      setSource(`Ground floor · ${sp.room}`);
+      setSource(`${FLOOR_NAMES[sp.floor || 0]} · ${sp.room}`);
       input.current.locked = false;
       setLocked(false);
       setBusy("");
@@ -349,7 +353,7 @@ export default function RoomLens() {
             Load 360° render
             <input type="file" accept="image/*" hidden onChange={(e) => loadPano(e.target.files[0])} />
           </label>
-          <button className="btn primary" onClick={() => { setPanel(false); setPicker(true); }}>Ground floor plan · pick room</button>
+          <button className="btn primary" onClick={() => { setPanel(false); setPicker(true); }}>House plan · pick floor & room</button>
           <button className="btn" onClick={showDemo}>Demo living room</button>
           <p className="muted">Best: a 2:1 equirectangular JPG (6K–8K) exported from Enscape, D5, Lumion or V-Ray, taken at the standing spot about 1.5 m high.</p>
         </div>
@@ -360,16 +364,23 @@ export default function RoomLens() {
           <div className="card wide">
             <div className="picker-head">
               <div>
-                <p className="eyebrow">{PLAN.name}</p>
+                <p className="eyebrow">{FLOORS[pickFloor].name}</p>
                 <h2>Which room are you in?</h2>
               </div>
               <button className="chip" onClick={() => setPicker(false)}>✕</button>
             </div>
+            {FLOORS.length > 1 && (
+              <div className="tabs">
+                {FLOORS.map((f, i) => (
+                  <button key={f.id} className={`btn ${pickFloor === i ? "primary" : ""}`} onClick={() => setPickFloor(i)}>{FLOOR_NAMES[i]}</button>
+                ))}
+              </div>
+            )}
             <div className="plan">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={PLAN.map} alt="Ground floor plan" />
-              {PLAN.spots.map((sp, i) => {
-                const m = PLAN.mapPoint(sp.x, sp.z);
+              <img src={FLOORS[pickFloor].map} alt={`${FLOOR_NAMES[pickFloor]} plan`} />
+              {FLOORS[pickFloor].spots.map((sp, i) => {
+                const m = FLOORS[pickFloor].mapPoint(sp.x, sp.z);
                 return (
                   <button key={sp.id} className={`pin ${spot?.id === sp.id ? "on" : ""}`}
                     style={{ left: `${m.px * 100}%`, top: `${m.py * 100}%` }}
@@ -378,7 +389,7 @@ export default function RoomLens() {
               })}
             </div>
             <div className="room-list">
-              {PLAN.spots.map((sp, i) => (
+              {FLOORS[pickFloor].spots.map((sp, i) => (
                 <button key={sp.id} className={`btn ${spot?.id === sp.id ? "primary" : ""}`} onClick={() => chooseSpot(sp)}>
                   <span className="num">{i + 1}</span>{sp.room}
                 </button>
