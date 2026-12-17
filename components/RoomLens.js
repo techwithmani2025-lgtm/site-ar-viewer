@@ -21,6 +21,24 @@ function orientationToQuaternion(q, alpha, beta, gamma, orient) {
   q.multiply(q0.setFromAxisAngle(zee, -orient));
 }
 
+// Screen rotation (0, 90, 180, 270) that the browser is drawing in.
+// iPad Safari (desktop mode) can report an angle that is 90° off, which turns the
+// view sideways. The window's shape tells us portrait vs landscape for sure; the
+// reported angle is trusted only when it agrees, otherwise gravity from the
+// motion sensor decides which way the tablet is turned.
+export function screenAngle(o) {
+  const landscape = window.innerWidth > window.innerHeight;
+  let api = screen.orientation && typeof screen.orientation.angle === "number" ? screen.orientation.angle : window.orientation;
+  api = (((Number(api) || 0) % 360) + 360) % 360;
+  if (((api % 180) !== 0) === landscape) return api;
+  if (!o) return landscape ? 90 : 0;
+  // "up" expressed in the device's own axes (x = right edge, y = top edge)
+  const b = o.beta * DEG, g = o.gamma * DEG;
+  const ux = -Math.cos(b) * Math.sin(g), uy = Math.sin(b);
+  if (landscape) return ux > 0 ? 90 : 270; // right edge up = turned counter-clockwise
+  return uy >= 0 ? 0 : 180;
+}
+
 // Each design source says where its "front" is, so Lock and the hint line up.
 // Demo cube: front is -Z (no offset). Equirect image: its centre column is +X, so +90°.
 const FLOORS = [];
@@ -67,12 +85,19 @@ export default function RoomLens() {
 
     const resize = () => {
       const w = mount.clientWidth, h = mount.clientHeight;
+      if (!w || !h) return;
       renderer.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };
     resize();
+    // iPad/iPhone report the new size late after turning: measure again a few times
+    const later = () => [60, 250, 600].forEach((ms) => setTimeout(resize, ms));
     window.addEventListener("resize", resize);
+    window.addEventListener("orientationchange", later);
+    screen.orientation?.addEventListener?.("change", later);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
+    ro?.observe(mount);
 
     const target = new THREE.Quaternion();
     const yawEuler = new THREE.Euler();
@@ -85,7 +110,7 @@ export default function RoomLens() {
       const s = input.current;
       if (s.gyro && s.orientation) {
         const { alpha, beta, gamma } = s.orientation;
-        const orient = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) * DEG;
+        const orient = screenAngle(s.orientation) * DEG;
         orientationToQuaternion(target, alpha * DEG, beta * DEG, gamma * DEG, orient);
         // Smooth out sensor jitter (frame-rate independent)
         camera.quaternion.slerp(target, 1 - Math.exp(-dt * 18));
@@ -115,6 +140,9 @@ export default function RoomLens() {
       clearTimeout(t);
       renderer.setAnimationLoop(null);
       window.removeEventListener("resize", resize);
+      window.removeEventListener("orientationchange", later);
+      screen.orientation?.removeEventListener?.("change", later);
+      ro?.disconnect();
       renderer.dispose();
       mount.removeChild(renderer.domElement);
     };
